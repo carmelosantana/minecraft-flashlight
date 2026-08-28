@@ -185,32 +185,94 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 
 ## 4. Compatibility
 
-- [ ] Java 25/Paper 26.1.2 build 74 compile succeeds and `plugin.yml` uses `api-version: '26.1'`, matching the API compiled against (see `PLUGIN_LIFECYCLE.md` §4 — a lower value opts the JAR into Paper's `Commodore` bytecode rewrites).
-- [ ] Hard dependencies, soft dependencies, optional APIs, and load ordering were reviewed and declared.
-- [ ] Geyser/Floodgate/ViaVersion review covers Bedrock-safe input, UI, inventory, identity, and protocol behavior.
+- [x] Java 25/Paper 26.1.2 build 74 compile succeeds and `plugin.yml` uses `api-version: '26.1'`, matching the API compiled against (see `PLUGIN_LIFECYCLE.md` §4 — a lower value opts the JAR into Paper's `Commodore` bytecode rewrites).
+- [x] Hard dependencies, soft dependencies, optional APIs, and load ordering were reviewed and declared.
+- [x] Geyser/Floodgate/ViaVersion review covers Bedrock-safe input, UI, inventory, identity, and protocol behavior.
 
-> Gate 4 must verify on Bedrock: custom item model, sneak+right-click cycle (both air/block paths),
-> crafting-grid refuel, END_ROD beam rendering, and the documented dynamic-light-visibility caveat.
+> Gate 4 — `minecraft-plugin-dev` ✅. Compiles Java 25 / Paper `26.1.2.build.74-stable` (`provided`);
+> embedded `plugin.yml` uses `api-version: '26.1'` and declares **no** depend/softdepend (Geyser assets
+> land in `onLoad()`; Floodgate reached reflectively via `isFloodgatePlayer`), verified by
+> `PluginDescriptorTest`. Only compile dep is `paper-api` (provided) + junit (test).
+> **Bedrock/Geyser review honored in code** (design §7): custom item = base `CARROT_ON_A_STICK` +
+> `setItemModel(flashlight:flashlight)` backed by a Geyser custom-item mapping + a Bedrock `.mcpack`;
+> interaction handles BOTH `RIGHT_CLICK_AIR` and `RIGHT_CLICK_BLOCK` with an `InteractDebounce`
+> double-fire guard; the visible shaft is `END_ROD` (colour is a Java-only accent, never gameplay
+> state); the dynamic-light-visibility caveat on Bedrock is documented (Known limitations). Runtime
+> confirmation at gate 7a: Geyser logged `Registered … custom items` after reading the onLoad-installed
+> mapping. **Client-rendered behavior (Java item model, Bedrock item/beam render, sneak-cycle and
+> crafting-refuel as a player sees them) is NOT reachable headlessly — carried to gate 12.**
 
 ## 5. External services
 
-- [ ] External integrations are disabled by default or require explicit configuration and have bounded timeouts.
-- [ ] Ollama/Umami-style external endpoints are optional and failure-tolerant when applicable.
-- [ ] Endpoint failure cannot fail server/plugin startup, and diagnostics redact secrets.
+- [x] External integrations are disabled by default or require explicit configuration and have bounded timeouts.
+- [x] Ollama/Umami-style external endpoints are optional and failure-tolerant when applicable.
+- [x] Endpoint failure cannot fail server/plugin startup, and diagnostics redact secrets.
 
-> External services: **none**. Gate 5 is trivially satisfied; no outbound calls exist.
+> Gate 5 — `minecraft-plugin-dev` ✅. External services: **none**. No Ollama/Umami/HTTP or any outbound
+> call was introduced (the only "delivery" is Adventure `sendResourcePacks` of a server-hosted pack,
+> gated behind operator config and disabled by default when no url/sha1 is set — confirmed at runtime:
+> `resource-pack.sha1 is not configured yet; pack delivery is disabled`). Trivially satisfied.
 
 ## 6. Tests and build
 
-- [ ] Unit tests cover separable logic, configuration, serialization, permissions, and failure paths where applicable.
-- [ ] `PluginDescriptorTest` parses `plugin.yml` and `config.yml` with SnakeYAML and asserts `name`, `main`, a `String`-typed `api-version`, a fully-substituted `version`, every command the code looks up, every permission the code checks, and the declared soft dependencies.
-- [ ] `mvn --batch-mode --no-transfer-progress clean verify` succeeds.
-- [ ] The shaded releasable JAR and embedded `plugin.yml` were inspected; `original-*` JARs are excluded.
+- [x] Unit tests cover separable logic, configuration, serialization, permissions, and failure paths where applicable.
+- [x] `PluginDescriptorTest` parses `plugin.yml` and `config.yml` with SnakeYAML and asserts `name`, `main`, a `String`-typed `api-version`, a fully-substituted `version`, every command the code looks up, every permission the code checks, and the declared soft dependencies.
+- [x] `mvn --batch-mode --no-transfer-progress clean verify` succeeds.
+- [x] The shaded releasable JAR and embedded `plugin.yml` were inspected; `original-*` JARs are excluded.
 
-> Pure-logic units first (fuel-profile table, charge drain/refuel math, aiming math incl. pitch clamp
-> and ray target selection, light-block position selection, variant state machine); Bukkit-edge last.
+> Gate 6 — `minecraft-plugin-dev` ✅. Built via TDD, **pure-logic units first** (fuel-profile table,
+> charge math, aiming math incl. pitch clamp + target selection, light-cell selection, variant state
+> machine, `RefuelMatch`, `PlacedLightIndex`/`BlockKey`/`LightPositionStore`/`InteractDebounce`), then
+> the Bukkit-edge shells. **`mvn --batch-mode --no-transfer-progress clean verify` → `Tests run: 275,
+> Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS.** `PluginDescriptorTest` parses the shipped
+> `plugin.yml`/`config.yml` with SnakeYAML and asserts name/main/String-typed `api-version`/
+> fully-substituted `version`/the `flashlight` command + `fl` alias/the three permissions/**no**
+> declared dependencies. Shaded releasable JAR `flashlight-0.1.0.jar` inspected: embedded `plugin.yml`
+> correct; carries the plugin classes + `pack/**` + `bedrock/**` + `geyser/flashlight.json` +
+> `config.yml` + `pack-defaults.properties`; **no** server API shaded (paper/bukkit/kyori/snakeyaml are
+> provided/test scope); `original-flashlight-0.1.0.jar` is the pre-shade intermediate and is excluded
+> from the release set. No `herobrinesystems`; AGPL header on every source + test file.
+> The whole-branch final review found two Important integration-seam issues (a no-op main-thread store
+> flush on hotbar scroll; a fail-closed "unhold" gap for inventory-GUI/`/clear` removal) — both fixed
+> (`f20ca99`) and re-verified green.
 
 ## 7. Matrix
+
+> **Gate 7a (single-plugin runtime verification) — `minecraft-plugin-dev` ✅.** Booted a fresh,
+> disposable Legendary Java/Geyser/Floodgate stack on the shared rig (`scripts/test-stack.sh up`) with
+> the fixed shaded JAR (`f20ca99`). Evidence:
+> - Paper **26.1.2** (protocol 775) reached `Done (15.142s)`; the Java port answered a real Minecraft
+>   handshake; RCON `plugins` listed **all four green together — `Flashlight`, `floodgate`,
+>   `Geyser-Spigot`, `ViaVersion`** (Flashlight `isEnabled()` true, `onEnable` did not throw).
+> - Lifecycle logs clean, no ERROR/SEVERE/exception: `Loading … Flashlight v0.1.0` → INFO
+>   `resource-pack.sha1 is not configured yet; pack delivery is disabled` → `Enabling …` →
+>   `Flashlight enabled.`
+> - **Commands/permissions/reload exercised over RCON** (no server-wide hot reload): `/flashlight`
+>   (usage), `/flashlight reload` and `/fl reload` (`configuration reloaded`), `/flashlight give`
+>   (console-needs-player), `give Notch` (not online), `refuel coal` (player-only), `refuel bogusfuel`
+>   and `refuel` (Unknown, listing the **live** roster `coal, glowstone_dust, redstone,
+>   amethyst_shard` — confirms the command reads live config, not defaults), `bogus` (unknown
+>   subcommand). Every path returned a graceful message; no exceptions.
+> - **Geyser onLoad asset install verified in-container:** `plugins/Geyser-Spigot/custom_mappings/
+>   flashlight.json` (+ `.sha256` sidecar) and `plugins/Geyser-Spigot/packs/flashlight-0.1.0.mcpack`
+>   were written before Geyser enabled; Geyser logged `Registered … custom items` after reading the
+>   mapping (base `minecraft:carrot_on_a_stick` → model `flashlight:flashlight`). Stack torn down and
+>   slot released cleanly (`down` exit 0).
+>
+> **Behaviors gate 7a could NOT reach (carried to gate 12 as the play-test obligation):** event- and
+> item-driven behavior needs a real player or the RCON test-harness plugin (which does not yet exist),
+> so these went unexercised — right-click toggle on/off, sneak+right-click variant cycle (both
+> air/block paths, debounced), the moving `minecraft:light` block + genuine light level and spawn
+> suppression, dim-fuel-below-threshold, the `END_ROD` beam, the durability/charge gauge + action bar,
+> crafting-grid refuel of each of the four fuels, and light removal on each cleanup trigger
+> (toggle-off, empty, unhold via hotbar/off-hand/drop/**inventory-GUI or `/clear`**, death, quit,
+> world-change) plus the startup crash-sweep and clean-disable zero-orphan guarantee. **Client-rendered
+> output** (Java custom item model, Bedrock item + beam render, action-bar text, and the documented
+> Bedrock dynamic-light-visibility caveat) cannot be proven headlessly at all.
+>
+> The five boxes below are the **full-roster integration matrix (gate 7b)** — out-of-band, triggered by
+> an updater-manifest or Paper/Geyser/Floodgate/ViaVersion version bump, **not** required for this
+> plugin's release. Left unchecked deliberately.
 
 - [ ] Fresh-volume [Legendary Java Minecraft Geyser Floodgate stack](https://github.com/TheRemote/Legendary-Java-Minecraft-Geyser-Floodgate) test covers every updater-managed plugin.
 - [ ] Each updater-managed plugin's manifest `enabled` value, default state, and expected fresh-volume behavior are recorded separately.
