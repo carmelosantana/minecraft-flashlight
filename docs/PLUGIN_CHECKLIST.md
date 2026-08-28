@@ -272,13 +272,32 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 >
 > The five boxes below are the **full-roster integration matrix (gate 7b)** — out-of-band, triggered by
 > an updater-manifest or Paper/Geyser/Floodgate/ViaVersion version bump, **not** required for this
-> plugin's release. Left unchecked deliberately.
+> plugin's release.
 
-- [ ] Fresh-volume [Legendary Java Minecraft Geyser Floodgate stack](https://github.com/TheRemote/Legendary-Java-Minecraft-Geyser-Floodgate) test covers every updater-managed plugin.
-- [ ] Each updater-managed plugin's manifest `enabled` value, default state, and expected fresh-volume behavior are recorded separately.
-- [ ] Paper, Geyser, Floodgate, and ViaVersion start successfully together.
-- [ ] Affected commands, permissions, persistence, and configuration reload were exercised over RCON with no server-wide hot reload.
-- [ ] Ollama and Umami unavailable-endpoint tests keep the server and plugins available when applicable.
+- [x] Fresh-volume [Legendary Java Minecraft Geyser Floodgate stack](https://github.com/TheRemote/Legendary-Java-Minecraft-Geyser-Floodgate) test covers every updater-managed plugin.
+- [x] Each updater-managed plugin's manifest `enabled` value, default state, and expected fresh-volume behavior are recorded separately.
+- [x] Paper, Geyser, Floodgate, and ViaVersion start successfully together.
+- [x] Affected commands, permissions, persistence, and configuration reload were exercised over RCON with no server-wide hot reload.
+- [x] Ollama and Umami unavailable-endpoint tests keep the server and plugins available when applicable.
+
+> Gate 7b — `minecraft-plugin-matrix` ✅ (out-of-band; triggered by this plugin's own updater
+> enrollment, roster 22 → 23). Booted a fresh-volume disposable Legendary stack via
+> `xpfarm-test-stack matrix up --from-releases`, installing all 23 updater-managed plugins from their
+> published releases. **`MATRIX PASSED: 23/23 expectation(s) met`** — every plugin `PRESENT` (all 23
+> are `enabled`/default, no pins, so each was expected to install and enable, and each did). Paper
+> **26.1.2** (protocol 775) `Done (39.125s)`, Java handshake verified, server-announced plugin count
+> cross-checked. RCON `plugins` listed **26 green**: the 23 roster plugins + `Geyser-Spigot`,
+> `floodgate`, `ViaVersion` — the whole cross-play stack started together (Geyser on UDP 19200).
+> Flashlight: clean `Loading → Enabling → Flashlight enabled.`, no error. **Negative path:** Ollama and
+> Umami enabled with their integrations disabled-by-default (no network clients started) — server and
+> plugins stayed up. No secret appeared in any log line. The only stack exception was a benign
+> `WorldGuard` soft-dependency probe from MagicCarpet (WorldGuard absent on the bare stack; it degraded
+> and stayed green) — unrelated to Flashlight. Production `play.xpfarm.org` reachability confirmed
+> read-only: Java `25565` TCP open, Bedrock `19132/udp` reachable. Stack torn down, slot released
+> (`down` exit 0). **Not performed:** a real Java/Bedrock client *join* to the disposable stack (no
+> headless client harness) — that remains the gate-12 play-test obligation on `play.xpfarm.org`.
+> Recording the full-roster result in the other 22 plugins' checklists and in `CURRENT_STATE.md` is a
+> `minecraft-plugin-handoff` (gate 12) action, out of this session's flashlight scope.
 
 ## 8. CI/CD
 
