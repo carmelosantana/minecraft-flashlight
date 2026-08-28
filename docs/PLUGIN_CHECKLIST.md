@@ -283,7 +283,7 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 ## 8. CI/CD
 
 - [x] Identical standard plugin Actions workflow is installed with the required triggers, Temurin 25 build, artifact, checksum, and release behavior.
-- [ ] Successful main Actions run is recorded before tagging.
+- [x] Successful main Actions run is recorded before tagging.
 - [x] Workflow permissions contain no broader access than the documented contract.
 
 > Gate 8a — `minecraft-plugin-scaffold` ✅. `.github/workflows/build.yml` matches `GITHUB_ACTIONS.md`:
@@ -294,13 +294,24 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 > `gh release view`/`create` + `--clobber` upload of the releasable JAR(s) + `SHA256SUMS.txt`.
 > The "successful main Actions run" box stays unchecked — it is `minecraft-plugin-release`'s (gate 8b)
 > to tick after inspecting the run this push triggered.
+>
+> Gate 8b — `minecraft-plugin-release` ✅. Main-branch run for the merge commit `8c0a993`
+> ("Merge Flashlight v1 implementation (gates 4-6, 7a)") is `completed / success`
+> (run `33220511361`, 28s) — verified green and completed (not in-flight) before tagging.
 
 ## 9. Release
 
-- [ ] Semantic version matches the POM, plugin metadata, and `v<version>` tag.
-- [ ] Successful tag Actions run and GitHub release are recorded.
-- [ ] Release contains exactly one updater-matching JAR plus `SHA256SUMS.txt` and no `original-*` JAR.
-- [ ] Downloaded release assets pass `sha256sum --check SHA256SUMS.txt`.
+- [x] Semantic version matches the POM, plugin metadata, and `v<version>` tag.
+- [x] Successful tag Actions run and GitHub release are recorded.
+- [x] Release contains exactly one updater-matching JAR plus `SHA256SUMS.txt` and no `original-*` JAR.
+- [x] Downloaded release assets pass `sha256sum --check SHA256SUMS.txt`.
+
+> Gate 9 — `minecraft-plugin-release` ✅. Version `0.1.0` matches POM `<version>` and the filtered
+> embedded `plugin.yml`; annotated tag `v0.1.0` on `8c0a993`. Tag run `33221029765` `completed /
+> success` (20s); release published by `github-actions[bot]` (draft=false, prerelease=false):
+> https://github.com/carmelosantana/minecraft-flashlight/releases/tag/v0.1.0 — assets exactly
+> `flashlight-0.1.0.jar` + `SHA256SUMS.txt` (one updater-matching JAR, no `original-*`);
+> `sha256sum --check` → `flashlight-0.1.0.jar: OK`.
 
 ## 10. Updater
 
