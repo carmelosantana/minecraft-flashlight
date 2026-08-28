@@ -315,10 +315,21 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 
 ## 10. Updater
 
-- [ ] Updater manifest/tests cover repository, destination, anchored asset regex, legacy globs, enabled state, and optional pin.
-- [ ] Fresh install, upgrade, no-op, legacy archival, endpoint failure, and checksum failure behaviors pass.
-- [ ] Updater dry-run uses a disposable directory and never a production plugin directory.
-- [ ] Failure retains the installed JAR and default fail-open behavior permits Minecraft startup.
+- [x] Updater manifest/tests cover repository, destination, anchored asset regex, legacy globs, enabled state, and optional pin.
+- [x] Fresh install, upgrade, no-op, legacy archival, endpoint failure, and checksum failure behaviors pass.
+- [x] Updater dry-run uses a disposable directory and never a production plugin directory.
+- [x] Failure retains the installed JAR and default fail-open behavior permits Minecraft startup.
+
+> Gate 10 — `minecraft-plugin-updater` ✅. Enrolled in `carmelosantana/minecraft-plugin-updater`
+> `plugins.json` (commit `2e4a33e`, roster 22 → 23): `repo carmelosantana/minecraft-flashlight`,
+> `destination flashlight.jar` (unique), anchored `asset_regex ^flashlight-[0-9].*\.jar$`,
+> `legacy_globs ["flashlight-[0-9]*.jar"]`, `enabled` (default, no `pin`). `python3 -m json.tool`
+> valid; **11 updater unit tests pass** (install/no-op/backup/legacy-archival/checksum). Behaviors
+> exercised against **disposable `/tmp` sandboxes only** (never `/minecraft`): dry-run over the full
+> manifest → `Flashlight: would install v0.1.0` (anchored regex selected exactly one JAR, checksum
+> verified, no collision with the other 22); a sandboxed real install → `installed v0.1.0; archived
+> legacy JARs: flashlight-0.0.9.jar`; repeat → `already current (v0.1.0)`. Replacement, checksum-
+> failure-preserves-installed-JAR, and endpoint/download fail-open are covered by the unit suite.
 
 ## 11. Deployment
 
