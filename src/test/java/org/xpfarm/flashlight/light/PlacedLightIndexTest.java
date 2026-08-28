@@ -98,6 +98,23 @@ final class PlacedLightIndexTest {
     }
 
     @Test
+    void removeByAnOwnerThatNoLongerHoldsTheSharedCellLeavesTheClaimantIntact() {
+        // Two beams can physically land on the same cell: put(A) then put(B) makes B the reverse
+        // claimant. A's later remove must not drop the shared cell's reverse entry (fail-closed,
+        // spec section 6) -- only the owner that currently owns the cell may clear it.
+        PlacedLightIndex index = new PlacedLightIndex();
+        BlockKey shared = new BlockKey("world", 1, 2, 3);
+        index.put(ownerA, shared);
+        index.put(ownerB, shared);
+
+        index.remove(ownerA);
+
+        assertTrue(index.contains(shared), "B still claims the shared cell after A removes");
+        assertEquals(Optional.of(shared), index.get(ownerB), "B's forward mapping is untouched");
+        assertTrue(index.get(ownerA).isEmpty(), "A's own forward mapping is gone");
+    }
+
+    @Test
     void allReturnsAnUnmodifiableCopy() {
         PlacedLightIndex index = new PlacedLightIndex();
         BlockKey cell = new BlockKey("world", 1, 2, 3);

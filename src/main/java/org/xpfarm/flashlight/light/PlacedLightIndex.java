@@ -75,6 +75,12 @@ public final class PlacedLightIndex {
     /**
      * Removes the owner's cell from both maps; a no-op if the owner holds none.
      *
+     * <p>Fail-closed shared-cell guard (spec &sect;6): two beams can physically land on the same
+     * cell, so a later {@link #put(UUID, BlockKey)} may have made a <em>different</em> owner the
+     * reverse claimant of this owner's cell. The reverse entry is therefore dropped only when this
+     * owner still owns it ({@code byCell.get(previous) == owner}); otherwise the current claimant's
+     * mapping is left intact so the 1:1 reverse map can never be corrupted by a stale remove.
+     *
      * @param owner the beam owner (may be {@code null})
      */
     public void remove(UUID owner) {
@@ -82,7 +88,7 @@ public final class PlacedLightIndex {
             return;
         }
         BlockKey previous = byOwner.remove(owner);
-        if (previous != null) {
+        if (previous != null && owner.equals(byCell.get(previous))) {
             byCell.remove(previous);
         }
     }
