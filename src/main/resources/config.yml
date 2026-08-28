@@ -18,11 +18,35 @@ beam:
   max-range:
     direct: 24
     glow: 6
+  # The downward pitch band (in degrees) in which the flashlight switches to its glow variant. These
+  # two are validated as a pair: if min ends up greater than max, both reset to the defaults below.
+  glow:
+    pitch-min-degrees: 15
+    pitch-max-degrees: 45
 
 light:
   # Master switch for real, spawn-suppressing light. When false, beams still render (particles) but
   # place no world light block, so they neither brighten nor suppress spawns.
   spawn-suppress: true
+
+item:
+  # The flashlight's durability-bar length (how many use-ticks it takes to drain a full charge). At
+  # least 2.
+  max-durability: 100
+
+# Resource-pack delivery. Leave url and sha1 empty to use the pack this plugin version baked into
+# itself; set both (from the same pack) to pin a custom one. Setting only one is refused, because a
+# custom url paired with the built-in hash belongs to two different packs and fails the client's
+# integrity check.
+resource-pack:
+  enabled: true
+  url: ''
+  sha1: ''
+
+# Bedrock support via Geyser. When true, the plugin writes its Geyser custom-mappings and Bedrock
+# pack assets on load so Bedrock clients see the flashlight's textures.
+geyser:
+  install-assets: true
 
 # Per-fuel beam profiles. Each fuel sets the beam's colour, brightness, reach, and runtime; the
 # active profile is whatever fuel was last loaded via the crafting-grid refuel. `particle-color` is a

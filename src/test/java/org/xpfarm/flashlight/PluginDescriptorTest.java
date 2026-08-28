@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
@@ -94,6 +95,14 @@ final class PluginDescriptorTest {
         assertNotNull(commands, "commands section is required");
         assertTrue(commands.containsKey("flashlight"),
                 "the flashlight command must be declared or getCommand(\"flashlight\") returns null");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> flashlight = (Map<String, Object>) commands.get("flashlight");
+        assertNotNull(flashlight, "the flashlight command entry must be a mapping");
+        Object aliases = flashlight.get("aliases");
+        assertInstanceOf(List.class, aliases, "the flashlight command must declare an aliases list");
+        assertTrue(((List<?>) aliases).contains("fl"),
+                "the 'fl' alias must be declared so /fl resolves to the flashlight command");
     }
 
     @Test
