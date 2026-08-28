@@ -337,8 +337,18 @@ Not a gate. Deployment is updater pickup: a verified release plus a correct mani
 this lifecycle owes. Leaving this section entirely unticked is the normal resting state and blocks
 nothing — not release, not enrolment, not handoff.
 
-- [ ] Enrolment confirmed live and correct: release sound, manifest entry on `origin/main`, gate 10 genuinely completed.
+- [x] Enrolment confirmed live and correct: release sound, manifest entry on `origin/main`, gate 10 genuinely completed.
 - [ ] Deployment evidence recorded, if and only if an operator relayed some. Otherwise note "enrolled, not known to be deployed" and leave unticked.
+
+> `xpfarm-plugin-deploy` (not a gate) — **enrolled and ready for pickup, not known to be deployed.**
+> Confirmed: release `v0.1.0` sound (non-draft/non-prerelease, `flashlight-0.1.0.jar` + `SHA256SUMS.txt`,
+> checksum OK); manifest entry live on `carmelosantana/minecraft-plugin-updater@origin/main` (`2e4a33e`,
+> clean checkout) with the right destination, anchored regex, no pin, enabled by default; gate 10
+> genuinely completed (§10 ticked, dry-run + sandbox behaviors run). **This toolkit does not perform
+> deployments** — the production server installs enrolled plugins via the updater on its next
+> recreation, which is the operator's action and not visible from here. No operator deployment evidence
+> has been relayed, so the second box stays unchecked. A client play-test on `play.xpfarm.org` is a
+> gate-12 obligation (owner/date recorded there), optional and non-blocking.
 
 ## 12. Handoff
 
