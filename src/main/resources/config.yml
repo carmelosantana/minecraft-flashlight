@@ -1,0 +1,54 @@
+# Flashlight configuration.
+#
+# Every player-visible string here is quoted on purpose. An unquoted ": " inside a YAML scalar makes
+# SnakeYAML read the rest of the line as a nested mapping and throw a ScannerException; Paper then
+# logs InvalidDescriptionException and never registers the plugin at all, so it is absent from
+# /plugins rather than present-and-disabled. Keep the quotes.
+#
+# All reads are tolerant: an absent key falls back to the default shown here, an invalid value warns
+# and falls back, and nothing here ever aborts plugin startup. Values are provisional defaults set at
+# scaffold time (gate 2) and are tuned during runtime verification (gate 7a).
+
+beam:
+  # How often (in ticks) the active beam and its light block are recomputed while a flashlight is ON.
+  update-ticks: 1
+  # Direct-beam only: how many ticks the lit target lerps toward a new position, to damp jitter.
+  smoothing-ticks: 3
+  # Per-variant maximum reach in blocks (a hard cap; per-fuel `reach` may be shorter).
+  max-range:
+    direct: 24
+    glow: 6
+
+light:
+  # Master switch for real, spawn-suppressing light. When false, beams still render (particles) but
+  # place no world light block, so they neither brighten nor suppress spawns.
+  spawn-suppress: true
+
+# Per-fuel beam profiles. Each fuel sets the beam's colour, brightness, reach, and runtime; the
+# active profile is whatever fuel was last loaded via the crafting-grid refuel. `particle-color` is a
+# Java-only hint (colored dust loses its colour on Bedrock — the shaft uses END_ROD there).
+fuels:
+  coal:
+    light-level: 10
+    reach: 8
+    runtime-ticks: 6000
+    particle-color: 'FFC864'
+  glowstone_dust:
+    light-level: 15
+    reach: 20
+    runtime-ticks: 18000
+    particle-color: 'FFFFF0'
+  redstone:
+    light-level: 9
+    reach: 10
+    runtime-ticks: 18000
+    particle-color: 'FF3030'
+  amethyst_shard:
+    light-level: 14
+    reach: 24
+    runtime-ticks: 12000
+    particle-color: 'C8B0FF'
+
+recipe:
+  # When false, the flashlight crafting recipe and the refuel recipes are not registered.
+  enabled: true

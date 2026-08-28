@@ -1,0 +1,36 @@
+name: Flashlight
+version: '${project.version}'
+main: org.xpfarm.flashlight.FlashlightPlugin
+api-version: '26.1'
+author: Carmelo Santana
+website: https://xpfarm.org
+description: 'Craftable copper flashlight that emits real directional light, fueled by the item you load'
+
+# No depend and no softdepend, both deliberate — same reasoning as the redstone-stuff pattern.
+#
+# Geyser reads its custom_mappings directory during its own onEnable. A depend or softdepend on
+# Geyser-Spigot would only constrain enable order, which is the wrong phase: this plugin would still
+# enable after Geyser had already read the directory. Instead the Geyser assets are written in
+# onLoad(), which Paper runs for every plugin before any plugin's onEnable(), so they land before
+# Geyser initialises regardless of load order. A hard depend would additionally make Geyser a
+# startup requirement for a Java-only server.
+#
+# Floodgate is reached reflectively for a single boolean isBedrockPlayer check and is likewise not
+# declared.
+
+commands:
+  flashlight:
+    description: Give a Flashlight, refuel one, or reload the configuration
+    usage: /<command> [give [player] | refuel <fuel> | reload]
+    aliases: [fl]
+
+permissions:
+  flashlight.use:
+    description: Toggle and use a Flashlight
+    default: true
+  flashlight.craft:
+    description: Craft and refuel a Flashlight
+    default: true
+  flashlight.admin:
+    description: Run /flashlight give, refuel, and reload
+    default: op

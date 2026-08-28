@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.xpfarm</groupId>
+    <artifactId>flashlight</artifactId>
+    <version>0.1.0</version>
+    <packaging>jar</packaging>
+
+    <licenses>
+        <license>
+            <name>GNU Affero General Public License v3.0 or later</name>
+            <url>https://www.gnu.org/licenses/agpl-3.0.html</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <name>Flashlight</name>
+    <description>Craftable copper flashlight that emits real directional light, fueled by the item you load</description>
+    <url>https://xpfarm.org</url>
+
+    <developers>
+        <developer>
+            <name>Carmelo Santana</name>
+            <url>https://xpfarm.org</url>
+        </developer>
+    </developers>
+
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!--
+            SHA-1 of the published, PackSquash-optimised Java resource pack for this exact version.
+            Empty by default: a plain local `mvn package` bakes in an empty built-in pack.sha1, which
+            the plugin's config treats as "not configured yet" (INFO, pack delivery disabled). CI
+            computes the real hash from the optimised zip and passes it with
+            -Dflashlight.pack.sha1=<hash> so the shipped JAR's fallback always matches the pack
+            published alongside it. The pack itself is added during gate 6 (minecraft-plugin-dev);
+            until then this property is unused.
+        -->
+        <flashlight.pack.sha1></flashlight.pack.sha1>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
+        <repository>
+            <id>papermc-repo</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!--
+            The only compile dependency, deliberately. Bedrock support ships as a Geyser
+            `custom_mappings` JSON file written in onLoad() rather than through the Geyser API, and
+            Floodgate is reached reflectively for a single isBedrockPlayer boolean — so neither
+            Geyser nor Floodgate is a compile dependency. See docs/PLUGIN_CHECKLIST.md §1.
+        -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>26.1.2.build.74-stable</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.0</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.1</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.2</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+        <resources>
+            <!--
+                Two resource blocks, and the split is load-bearing. plugin.yml and config.yml are
+                filtered so `${project.version}` resolves. The resource-pack and Bedrock-pack sources
+                (added during gate 6) must NOT be filtered: they include PNG textures, and Maven
+                resource filtering rewrites files byte-for-byte as text, corrupting any PNG. The
+                pack/** and bedrock/** excludes are in place now so those trees are never filtered
+                once they land.
+            -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <excludes>
+                    <exclude>pack/**</exclude>
+                    <exclude>bedrock/**</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>pack/**</include>
+                    <include>bedrock/**</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
+</project>
