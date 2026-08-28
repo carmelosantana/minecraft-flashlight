@@ -48,6 +48,15 @@ import org.xpfarm.flashlight.light.BeamEngine;
  *   <li>{@code PlayerDropItemEvent} -- the held flashlight is thrown out of the hand.
  * </ul>
  *
+ * <h2>Not the only line of defence</h2>
+ *
+ * <p>These events are a prompt fast-path, not the whole fail-closed guarantee. They do not fire when
+ * an ON flashlight leaves the main hand by other means -- an inventory-GUI move, {@code /clear}, or any
+ * external item removal. That gap (spec &sect;6 "unhold") is closed authoritatively by {@link
+ * BeamEngine}'s per-tick index reconciliation, which deactivates any indexed owner who is no longer
+ * lighting regardless of how the flashlight left the hand. This listener simply removes the light a
+ * fraction of a tick sooner on the common transitions.
+ *
  * <p>All of these need a running server (real players and events), so this class carries no JUnit
  * tests; the light-removal behaviour on each trigger is verified at gate 7a.
  */

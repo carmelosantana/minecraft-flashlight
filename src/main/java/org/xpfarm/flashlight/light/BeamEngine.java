@@ -151,7 +151,13 @@ public final class BeamEngine {
         }
         removeOwnersLight(owner);
         smoothed.remove(owner);
-        flushStore();
+        // I1: only pay the synchronous store save when the removal actually changed the store.
+        // removeOwnersLight sets storeDirty solely when this owner held a cell, so a deactivate of an
+        // unlit player (the common hotbar-scroll case) now writes nothing to disk. flushStore clears
+        // the flag after saving, so a subsequent no-op deactivate does not re-save an unchanged map.
+        if (storeDirty) {
+            flushStore();
+        }
     }
 
     /**
@@ -185,9 +191,51 @@ public final class BeamEngine {
                         "Flashlight beam tick failed for " + player.getName() + ": " + failed);
             }
         }
+        reconcileIndex();
         if (storeDirty && tickCounter % STORE_FLUSH_INTERVAL_TICKS == 0) {
             flushStore();
         }
+    }
+
+    /**
+     * I2: fail-closed reconciliation, run once per tick after every active holder is processed. The
+     * covered {@link org.xpfarm.flashlight.listener.CleanupListeners} events miss any path that takes
+     * an ON flashlight out of the main hand without a hotbar/off-hand/drop event -- an inventory-GUI
+     * move, {@code /clear}, or any external item removal -- so an indexed owner can stop lighting with
+     * no event to clean up after them. Here, for every owner still in the index, if that owner is not
+     * presently lighting (see {@link #isLighting(UUID)}), we {@link #deactivate(UUID)} them: this
+     * removes the stranded {@code minecraft:light} block via the stored {@link BlockKey}, so it works
+     * even for an offline owner or an unloaded world. The snapshot is an independent copy, so mutating
+     * the index inside the loop is safe; and because an owner just placed/updated this same tick is
+     * still holding an ON, non-empty flashlight, this never fights the active-holder path.
+     */
+    private void reconcileIndex() {
+        if (index == null) {
+            return;
+        }
+        for (UUID owner : index.snapshot().keySet()) {
+            if (!isLighting(owner)) {
+                deactivate(owner);
+            }
+        }
+    }
+
+    /**
+     * Whether {@code owner} is presently projecting a beam: an online player holding an ON, non-empty
+     * flashlight in the <em>main</em> hand. Offline, holding a non-flashlight, an off flashlight, or an
+     * empty one all count as not lighting. Never throws -- an offline owner short-circuits to false.
+     */
+    private boolean isLighting(UUID owner) {
+        Player player = Bukkit.getPlayer(owner);
+        if (player == null) {
+            return false;
+        }
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (!FlashlightItem.isFlashlight(held)) {
+            return false;
+        }
+        FlashlightState state = FlashlightItem.readState(held);
+        return state.on() && !state.isEmpty();
     }
 
     private void tickPlayer(Player player, BeamSettings beam) {
