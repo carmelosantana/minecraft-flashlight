@@ -1,0 +1,19 @@
+{
+  "format_version": 2,
+  "items": {
+    "minecraft:carrot_on_a_stick": [
+      {
+        "type": "definition",
+        "model": "flashlight:flashlight",
+        "bedrock_identifier": "flashlight:flashlight",
+        "display_name": "Flashlight",
+        "bedrock_options": {
+          "icon": "flashlight",
+          "display_handheld": true,
+          "creative_category": "equipment",
+          "allow_offhand": true
+        }
+      }
+    ]
+  }
+}
