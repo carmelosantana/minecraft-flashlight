@@ -412,6 +412,14 @@ player holding an ON flashlight (main hand, `FlashlightItem.isFlashlight` + stat
   `sweepOrphansOnEnable(...)` that loads `LightPositionStore`, removes any still-`LIGHT` block at a
   stored key, then clears the store. Light-block placement must only replace air/replaceable cells (the
   `occluding` predicate treats non-`isAir`/non-replaceable as occluding).
+- **Fail-closed index invariant (carry-forward from Task 9's review — correctness, spec §6):** two
+  beams can physically land on the same cell. Guarantee `PlacedLightIndex`'s 1:1 reverse map cannot be
+  corrupted by this: add a defensive guard to `PlacedLightIndex.remove(owner)` so it only drops the
+  `byCell` reverse entry when `byCell.get(cell) == owner` (a later owner that overwrote the cell keeps
+  its mapping), and add a pure `PlacedLightIndexTest` case pinning that `put(A,cell); put(B,cell);
+  remove(A)` leaves `contains(cell)==true` and `get(B)==cell`. This is a small edit to the existing
+  tested `light/PlacedLightIndex` + its test, made as part of this task. (When removing a light block
+  in the world, only clear the physical `LIGHT` block if no other owner still claims that cell.)
 - **Gate 7a must exercise:** real light raises server light level + suppresses spawns (bright fuel);
   dim fuel stays below threshold; END_ROD beam renders; no orphaned light after toggle-off; the
   1-vs-2-tick cadence perf note.
