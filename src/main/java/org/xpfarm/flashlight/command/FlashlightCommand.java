@@ -26,7 +26,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.xpfarm.flashlight.FlashlightPlugin;
 import org.xpfarm.flashlight.fuel.FuelProfile;
-import org.xpfarm.flashlight.fuel.FuelProfiles;
 import org.xpfarm.flashlight.item.FlashlightItem;
 import org.xpfarm.flashlight.item.FlashlightState;
 import org.xpfarm.flashlight.item.ItemRegistry;
@@ -54,9 +53,6 @@ public final class FlashlightCommand implements CommandExecutor, TabCompleter {
     private static final String ADMIN_PERMISSION = "flashlight.admin";
     private static final List<String> SUBCOMMANDS = List.of("give", "refuel", "reload");
 
-    /** The fuel ids the parser validates against, and tab-complete offers for {@code refuel}. */
-    private static final Set<String> FUEL_IDS = FuelProfiles.defaults().profiles().keySet();
-
     private final FlashlightPlugin plugin;
 
     public FlashlightCommand(FlashlightPlugin plugin) {
@@ -82,7 +78,9 @@ public final class FlashlightCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        CommandRequest request = FlashlightCommandParser.parse(args, FUEL_IDS);
+        // The fuel id set the parser validates against comes from the plugin's LIVE config, looked up
+        // per invocation so a /flashlight reload is reflected without re-registering the command.
+        CommandRequest request = FlashlightCommandParser.parse(args, fuelIds());
         if (request instanceof CommandRequest.Give give) {
             handleGive(sender, give);
         } else if (request instanceof CommandRequest.Refuel refuel) {
@@ -162,10 +160,10 @@ public final class FlashlightCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        FuelProfile fuel = FuelProfiles.defaults().byId(refuel.fuelId()).orElse(null);
+        FuelProfile fuel = plugin.getFlashlightConfig().fuels().byId(refuel.fuelId()).orElse(null);
         if (fuel == null) {
-            // FlashlightCommandParser already validates the fuel id against FUEL_IDS before this
-            // is reached; this is the honest, unreachable default rather than an NPE.
+            // FlashlightCommandParser already validates the fuel id against the live roster before
+            // this is reached; this is the honest, unreachable default rather than an NPE.
             sender.sendMessage(error("Unknown fuel '" + refuel.fuelId() + "'."));
             return;
         }
@@ -181,8 +179,16 @@ public final class FlashlightCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(noPermission());
             return;
         }
-        plugin.reloadConfig();
+        // Full reload: rebuilds the config the command reads, the item durability, the recipe, the
+        // beam engine, and every listener -- not just reloadConfig(). The live fuel roster this
+        // command tab-completes and validates against is therefore refreshed too.
+        plugin.reload();
         sender.sendMessage(success("Flashlight configuration reloaded."));
+    }
+
+    /** The live fuel-id roster, from the plugin's current config, refreshed by {@code reload}. */
+    private Set<String> fuelIds() {
+        return plugin.getFlashlightConfig().fuels().profiles().keySet();
     }
 
     @Override
@@ -199,7 +205,7 @@ public final class FlashlightCommand implements CommandExecutor, TabCompleter {
                         Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[1]);
             }
             if (args[0].equalsIgnoreCase("refuel")) {
-                return matchingPrefix(List.copyOf(FUEL_IDS), args[1]);
+                return matchingPrefix(List.copyOf(fuelIds()), args[1]);
             }
         }
         return List.of();
