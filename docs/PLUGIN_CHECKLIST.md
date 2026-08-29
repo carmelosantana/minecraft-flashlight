@@ -331,6 +331,19 @@ Tolerant reads (absent → fallback, invalid → warn, never throw), per the `<F
 > https://github.com/carmelosantana/minecraft-flashlight/releases/tag/v0.1.0 — assets exactly
 > `flashlight-0.1.0.jar` + `SHA256SUMS.txt` (one updater-matching JAR, no `original-*`);
 > `sha256sum --check` → `flashlight-0.1.0.jar: OK`.
+>
+> **v0.1.1 patch release (2026-08-29) — Java play-test fixes + resource-pack publishing.** Version
+> `0.1.1` matches POM, filtered `plugin.yml`, and `bedrock/manifest.json`; annotated tag `v0.1.1` on
+> `66a0f3f`. Main run `33276609202` green (with the new PackSquash pack-publishing steps); tag run
+> `33276660032` `completed / success`, release published non-draft/non-prerelease:
+> https://github.com/carmelosantana/minecraft-flashlight/releases/tag/v0.1.1 — assets
+> `flashlight-0.1.1.jar` + `SHA256SUMS.txt` + `flashlight-pack-0.1.1.zip` + `.zip.sha1`;
+> `sha256sum --check` → `flashlight-0.1.1.jar: OK`. Pack integrity verified end-to-end: pack bytes
+> SHA-1 `7ee983c503bf906c33990cd7463c4ebf4d87ac7f` == the `.sha1` sidecar == the `pack.sha1` baked into
+> the shipped JAR, whose baked `pack.url` points at the v0.1.1 pack asset — so Java clients now receive
+> the `flashlight:flashlight` model instead of the missing-model cube. Updater entry is unpinned and
+> its `^flashlight-[0-9].*\.jar$` regex matches `flashlight-0.1.1.jar` while excluding the pack zip, so
+> v0.1.1 auto-picks-up on the next server recreation with no manifest change.
 
 ## 10. Updater
 
