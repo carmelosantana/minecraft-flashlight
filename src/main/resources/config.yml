@@ -23,6 +23,16 @@ beam:
   glow:
     pitch-min-degrees: 15
     pitch-max-degrees: 45
+  # The visible particle shaft. It is deliberately sparse so it never fills the holder's own view:
+  # a line of fuel-coloured DUST (Java-only colour; Bedrock keeps the shape without the tint) with a
+  # single bright END_ROD marker where the beam lands.
+  shaft:
+    # How far from the eye (in blocks) the shaft begins, so particles are not drawn in your face. 0-64.
+    start: 1.5
+    # Blocks between shaft particles. Larger = sparser and easier to see past. 0.25-16.
+    spacing: 1.25
+    # Scale of the coloured DUST shaft particle on Java. 0.1-4.0.
+    dust-size: 0.9
 
 light:
   # Master switch for real, spawn-suppressing light. When false, beams still render (particles) but

@@ -409,7 +409,21 @@ public final class BeamEngine {
 
     // --- effects & state --------------------------------------------------------------------------
 
+    /**
+     * Draws the visible shaft as a <em>sparse</em> line of fuel-coloured {@code DUST} with a single
+     * bright {@code END_ROD} where the beam lands. Two play-test corrections shaped this: a dense
+     * {@code END_ROD} column drawn from the eye outward filled the holder's own first-person view so
+     * they could not see past it, and the fuel colour -- a single dust particle at the far tip -- was
+     * invisible. Now the shaft carries the colour along its length, starts a configurable distance
+     * from the eye (so nothing spawns in the holder's face), and is spaced out so it never reads as a
+     * wall. The colour is a Java-only accent -- Bedrock keeps the shape and the END_ROD marker but
+     * drops the {@code DUST} tint (see the design's cross-edition notes).
+     */
     private void drawShaft(World world, Vec3 origin, Vec3 target, Variant variant, FuelProfile fuel) {
+        BeamSettings beam = config.beam();
+        Color color = Color.fromRGB(fuel.particleColor() & 0xFFFFFF);
+        Particle.DustOptions dust = new Particle.DustOptions(color, (float) beam.shaftDustSize());
+
         if (variant == Variant.GLOW) {
             for (int i = 0; i < GLOW_RING_POINTS; i++) {
                 double angle = Math.PI * 2.0 * i / GLOW_RING_POINTS;
@@ -417,25 +431,27 @@ public final class BeamEngine {
                         target.x() + Math.cos(angle) * GLOW_RING_RADIUS,
                         target.y(),
                         target.z() + Math.sin(angle) * GLOW_RING_RADIUS);
-                world.spawnParticle(Particle.END_ROD, point, 1, 0.0, 0.0, 0.0, 0.0);
+                world.spawnParticle(Particle.DUST, point, 1, 0.0, 0.0, 0.0, 0.0, dust);
             }
-        } else {
-            Vec3 delta = target.add(origin.scale(-1.0));
-            int steps = Math.max(1, (int) Math.round(delta.length()));
-            for (int i = 1; i <= steps; i++) {
-                double t = (double) i / steps;
-                Location point = new Location(world,
-                        origin.x() + delta.x() * t,
-                        origin.y() + delta.y() * t,
-                        origin.z() + delta.z() * t);
-                world.spawnParticle(Particle.END_ROD, point, 1, 0.0, 0.0, 0.0, 0.0);
-            }
+            world.spawnParticle(Particle.END_ROD,
+                    new Location(world, target.x(), target.y(), target.z()), 1, 0.0, 0.0, 0.0, 0.0);
+            return;
         }
-        // Java-only fuel-colour accent at the tip; loses colour on Bedrock, which keeps the END_ROD.
-        Location tip = new Location(world, target.x(), target.y(), target.z());
-        Color color = Color.fromRGB(fuel.particleColor() & 0xFFFFFF);
-        world.spawnParticle(
-                Particle.DUST, tip, 1, 0.0, 0.0, 0.0, 0.0, new Particle.DustOptions(color, 1.0f));
+
+        Vec3 delta = target.add(origin.scale(-1.0));
+        double length = delta.length();
+        double start = Math.min(beam.shaftStart(), length);
+        double spacing = beam.shaftSpacing();
+        Vec3 unit = delta.normalize();
+        for (double d = start; d < length; d += spacing) {
+            Location point = new Location(world,
+                    origin.x() + unit.x() * d,
+                    origin.y() + unit.y() * d,
+                    origin.z() + unit.z() * d);
+            world.spawnParticle(Particle.DUST, point, 1, 0.0, 0.0, 0.0, 0.0, dust);
+        }
+        world.spawnParticle(Particle.END_ROD,
+                new Location(world, target.x(), target.y(), target.z()), 1, 0.0, 0.0, 0.0, 0.0);
     }
 
     private void forceOff(Player player, ItemStack held, FlashlightState state) {

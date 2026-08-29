@@ -377,3 +377,19 @@ nothing — not release, not enrolment, not handoff.
 - [ ] Client play-test obligation recorded with a named owner and a target date: `Carmelo Santana` / `<date TBD at release>`.
 - [ ] Client play-test outcome recorded once performed, covering Java join, Bedrock join, and any form, inventory, or rendered item behavior this plugin introduces. Leave unchecked with the owner and date above until the team has run it; an unchecked box here does not block a release, but an unrecorded obligation is a gate 12 failure.
 - [ ] Public deployment reachability confirmed during that pass: `play.xpfarm.org` reaches the intended Java and Bedrock entry points.
+
+> **Java play-test findings (2026-08-29, Carmelo on `play.xpfarm.org` running v0.1.0) → fixed in v0.1.1:**
+> 1. **Particle beam too harsh / view-blocking.** The dense shaft filled the holder's own view so nothing past
+>    it was visible. Fixed: `BeamEngine.drawShaft` rewritten to draw a sparse fuel-coloured `DUST` line starting
+>    `beam.shaft.start` blocks from the eye at `beam.shaft.spacing` intervals, plus one `END_ROD` landing marker;
+>    new operator knobs `beam.shaft.{start,spacing,dust-size}` in `config.yml`/`BeamSettings` (defaults 1.5 / 1.25 / 0.9).
+> 2. **No colour glow changes on Java.** Same rewrite: the shaft now uses `Particle.DUST` tinted from the active
+>    fuel's `particle-color`, so coal/glowstone/redstone/amethyst are visibly distinct on Java (Bedrock keeps the
+>    shape via `END_ROD`, colour lost in Geyser translation as documented).
+> 3. **Flashlight rendered as the missing-model black/purple cube on Java.** Root cause was NOT the item code:
+>    v0.1.0's `build.yml` was the standard workflow with **no** pack-publishing steps, so the release shipped no
+>    `flashlight-pack-*.zip` and `pack.sha1` stayed empty → the plugin logged "pack delivery disabled" → the Java
+>    client never received the `flashlight:flashlight` model. Fixed by porting the PackSquash pack-publishing steps
+>    into `build.yml` (+ `packsquash-options.toml`): CI now optimises the pack, hashes it, bakes the SHA-1 into the
+>    JAR via `-Dflashlight.pack.sha1`, and publishes `flashlight-pack-<version>.zip` + `.sha1` as release assets.
+>    Requires a re-release (v0.1.1) for the pack to ship and auto-deliver; updater picks up latest automatically.

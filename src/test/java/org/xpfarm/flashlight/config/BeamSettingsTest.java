@@ -92,6 +92,10 @@ final class BeamSettingsTest {
                   glow:
                     pitch-min-degrees: 20.0
                     pitch-max-degrees: 60.0
+                  shaft:
+                    start: 2.0
+                    spacing: 2.5
+                    dust-size: 1.4
                 light:
                   spawn-suppress: false
                 item:
@@ -106,6 +110,9 @@ final class BeamSettingsTest {
         assertEquals(60.0, settings.pitchMaxDegrees());
         assertFalse(settings.spawnSuppress());
         assertEquals(250, settings.maxDurability());
+        assertEquals(2.0, settings.shaftStart());
+        assertEquals(2.5, settings.shaftSpacing());
+        assertEquals(1.4, settings.shaftDustSize());
         assertTrue(handler.level(Level.WARNING).isEmpty(), "no warnings expected for a valid config");
     }
 
@@ -316,6 +323,56 @@ final class BeamSettingsTest {
                         + "BeamSettings.defaults()");
         assertTrue(handler.level(Level.WARNING).isEmpty(),
                 "the shipped config.yml must not contain a value this plugin warns about");
+    }
+
+    @Test
+    void aShaftStartBelowZeroWarnsAndFallsBack() {
+        assertDoubleKeyWarnsAndFallsBack("beam:\n  shaft:\n    start: -1.0\n", "shaft.start",
+                BeamSettings.defaults().shaftStart(), BeamSettings::shaftStart);
+    }
+
+    @Test
+    void aShaftStartAboveSixtyFourWarnsAndFallsBack() {
+        assertDoubleKeyWarnsAndFallsBack("beam:\n  shaft:\n    start: 65.0\n", "shaft.start",
+                BeamSettings.defaults().shaftStart(), BeamSettings::shaftStart);
+    }
+
+    @Test
+    void aShaftSpacingBelowTheMinimumWarnsAndFallsBack() {
+        assertDoubleKeyWarnsAndFallsBack("beam:\n  shaft:\n    spacing: 0.0\n", "shaft.spacing",
+                BeamSettings.defaults().shaftSpacing(), BeamSettings::shaftSpacing);
+    }
+
+    @Test
+    void aShaftDustSizeAboveFourWarnsAndFallsBack() {
+        assertDoubleKeyWarnsAndFallsBack("beam:\n  shaft:\n    dust-size: 5.0\n", "shaft.dust-size",
+                BeamSettings.defaults().shaftDustSize(), BeamSettings::shaftDustSize);
+    }
+
+    /** A shaft start of exactly 0 (particles begin at the eye) is legal and accepted as written. */
+    @Test
+    void aShaftStartOfZeroIsAccepted() {
+        Logger[] log = new Logger[1];
+        RecordingHandler handler = newLogger(log);
+
+        BeamSettings settings = BeamSettings.from(section("beam:\n  shaft:\n    start: 0.0\n"), log[0]);
+
+        assertEquals(0.0, settings.shaftStart());
+        assertTrue(handler.level(Level.WARNING).isEmpty());
+    }
+
+    private static void assertDoubleKeyWarnsAndFallsBack(
+            String yaml, String keyFragment, double expectedFallback,
+            java.util.function.ToDoubleFunction<BeamSettings> reader) {
+        Logger[] log = new Logger[1];
+        RecordingHandler handler = newLogger(log);
+
+        BeamSettings settings = BeamSettings.from(section(yaml), log[0]);
+
+        assertEquals(expectedFallback, reader.applyAsDouble(settings));
+        assertEquals(1, handler.level(Level.WARNING).size(), yaml);
+        assertTrue(handler.level(Level.WARNING).get(0).getMessage().contains(keyFragment),
+                "warning must name the key: " + handler.level(Level.WARNING).get(0).getMessage());
     }
 
     private static void assertIntKeyWarnsAndFallsBack(

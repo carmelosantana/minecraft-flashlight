@@ -47,6 +47,11 @@ import org.bukkit.configuration.ConfigurationSection;
  * @param pitchMaxDegrees upper bound of the glow-variant pitch band, in degrees; at least the min
  * @param spawnSuppress master switch for real, spawn-suppressing light
  * @param maxDurability the flashlight's durability bar length; at least 2
+ * @param shaftStart how far (in blocks) from the eye the visible particle shaft begins, so it does
+ *     not fill the holder's own view; from 0 to 64
+ * @param shaftSpacing blocks between visible shaft particles -- larger is sparser and less
+ *     view-blocking; from 0.25 to 16
+ * @param shaftDustSize scale of the fuel-coloured DUST shaft particle on Java; from 0.1 to 4.0
  */
 public record BeamSettings(
         int updateTicks,
@@ -56,10 +61,13 @@ public record BeamSettings(
         double pitchMinDegrees,
         double pitchMaxDegrees,
         boolean spawnSuppress,
-        int maxDurability) {
+        int maxDurability,
+        double shaftStart,
+        double shaftSpacing,
+        double shaftDustSize) {
 
     private static final BeamSettings DEFAULTS =
-            new BeamSettings(1, 3, 24, 6, 15.0, 45.0, true, 100);
+            new BeamSettings(1, 3, 24, 6, 15.0, 45.0, true, 100, 1.5, 1.25, 0.9);
 
     /** The shipped defaults, matching the comments in {@code config.yml}. */
     public static BeamSettings defaults() {
@@ -109,9 +117,17 @@ public record BeamSettings(
         int maxDurability = wholeNumberInRange(
                 root, "item.max-durability", 2, Integer.MAX_VALUE, DEFAULTS.maxDurability(), logger);
 
+        double shaftStart = finiteRealInRange(
+                root, "beam.shaft.start", 0.0, 64.0, DEFAULTS.shaftStart(), logger);
+        double shaftSpacing = finiteRealInRange(
+                root, "beam.shaft.spacing", 0.25, 16.0, DEFAULTS.shaftSpacing(), logger);
+        double shaftDustSize = finiteRealInRange(
+                root, "beam.shaft.dust-size", 0.1, 4.0, DEFAULTS.shaftDustSize(), logger);
+
         return new BeamSettings(
                 updateTicks, smoothingTicks, maxRangeDirect, maxRangeGlow,
-                pitchMin, pitchMax, spawnSuppress, maxDurability);
+                pitchMin, pitchMax, spawnSuppress, maxDurability,
+                shaftStart, shaftSpacing, shaftDustSize);
     }
 
     /**
@@ -166,6 +182,26 @@ public record BeamSettings(
         double value = number.doubleValue();
         if (!Double.isFinite(value)) {
             warn(key, raw, "a finite number", fallback, logger);
+            return fallback;
+        }
+        return value;
+    }
+
+    /**
+     * Reads a double key with both bounds inclusive, reporting the operator's own value. Shares the
+     * raw-object read and wrong-typed-is-silent policy of {@link #finiteReal}; a finite number outside
+     * {@code [minimum, maximum]} warns and falls back.
+     */
+    private static double finiteRealInRange(
+            ConfigurationSection root, String key, double minimum, double maximum, double fallback,
+            Logger logger) {
+        Object raw = root.get(key, null);
+        if (!(raw instanceof Number number)) {
+            return fallback; // absent, nested under a scalar, or wrong-typed: silently the default
+        }
+        double value = number.doubleValue();
+        if (!Double.isFinite(value) || value < minimum || value > maximum) {
+            warn(key, raw, "a number from " + minimum + " to " + maximum, fallback, logger);
             return fallback;
         }
         return value;
