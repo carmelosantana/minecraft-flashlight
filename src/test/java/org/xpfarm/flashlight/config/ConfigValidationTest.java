@@ -358,13 +358,19 @@ final class ConfigValidationTest {
 
     /**
      * The convenience {@code from(config, logger)} overload loads {@link PackDefaults} from the
-     * classpath. With no {@code -Dflashlight.pack.sha1} the built-in sha1 is empty, so an
-     * otherwise-empty config resolves to "not configured" -- INFO, delivery disabled, no throw.
+     * classpath. It must never throw, and with an otherwise-empty config its delivery-enabled result
+     * must agree with whatever the built-in PackDefaults hold -- disabled on a plain build (empty
+     * url/sha1), enabled on a release build where CI baked in {@code -Dflashlight.pack.sha1} and the
+     * filtered url. Asserting a fixed "disabled" here would wrongly fail the very build that ships the
+     * pack, so the assertion tracks the built-in defaults instead of the plain-build case alone.
      */
     @Test
-    void theClasspathOverloadNeverThrowsAndDisablesDeliveryOnAPlainBuild() {
+    void theClasspathOverloadNeverThrowsAndTracksTheBuiltInDefaults() {
         Logger[] log = new Logger[1];
         newLogger(log);
+
+        PackDefaults builtIn = PackDefaults.load(log[0]);
+        boolean builtInDeliverable = !builtIn.url().isEmpty() && !builtIn.sha1().isEmpty();
 
         FlashlightConfig result = FlashlightConfig.from(section("""
                 resource-pack:
@@ -372,7 +378,9 @@ final class ConfigValidationTest {
                   sha1: ''
                 """), log[0]);
 
-        assertFalse(result.packDeliveryEnabled());
+        assertEquals(builtInDeliverable, result.packDeliveryEnabled(),
+                "the classpath overload must enable delivery exactly when the built-in PackDefaults "
+                        + "carry both a url and a sha1");
     }
 
     @Test
