@@ -4,15 +4,27 @@
     "name": "Flashlight",
     "description": "Craftable copper flashlight item texture for play.xpfarm.org",
     "uuid": "7212c79e-e3b7-41fd-a7b9-f7756ce1ef2b",
-    "version": [0, 1, 1],
-    "min_engine_version": [1, 21, 0]
+    "version": [
+      0,
+      2,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      0
+    ]
   },
   "modules": [
     {
       "type": "resources",
       "description": "Flashlight item textures",
       "uuid": "e50722ca-fa5f-4e28-984f-0bcaac01e49f",
-      "version": [0, 1, 1]
+      "version": [
+        0,
+        2,
+        0
+      ]
     }
   ]
 }
