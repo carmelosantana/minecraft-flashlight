@@ -1,7 +1,7 @@
 name: Flashlight
 version: '${project.version}'
 main: org.xpfarm.flashlight.FlashlightPlugin
-api-version: '26.1'
+api-version: '26.3'
 author: Carmelo Santana
 website: https://xpfarm.org
 description: 'Craftable copper flashlight that emits real directional light, fueled by the item you load'
