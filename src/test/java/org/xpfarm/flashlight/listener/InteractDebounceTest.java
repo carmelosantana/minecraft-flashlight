@@ -9,6 +9,7 @@
  */
 package org.xpfarm.flashlight.listener;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,5 +88,25 @@ final class InteractDebounceTest {
         assertFalse(debounce.shouldIgnore(player, 1_000L));
         // Elapsed == window is NOT "within" the window -> accepted.
         assertFalse(debounce.shouldIgnore(player, 1_100L));
+    }
+
+    @Test
+    void forgetDropsTheEntrySoTheMapDoesNotGrowForever() {
+        InteractDebounce debounce = new InteractDebounce(WINDOW);
+        assertFalse(debounce.shouldIgnore(player, 1_000L));
+        assertFalse(debounce.shouldIgnore(other, 1_000L));
+        assertEquals(2, debounce.size());
+        debounce.forget(player);
+        assertEquals(1, debounce.size());
+        // A forgotten player starts fresh: an interact inside the old window is accepted.
+        assertFalse(debounce.shouldIgnore(player, 1_010L));
+    }
+
+    @Test
+    void forgetOfNullOrUnknownPlayerIsANoOp() {
+        InteractDebounce debounce = new InteractDebounce(WINDOW);
+        debounce.forget(null);
+        debounce.forget(player);
+        assertEquals(0, debounce.size());
     }
 }

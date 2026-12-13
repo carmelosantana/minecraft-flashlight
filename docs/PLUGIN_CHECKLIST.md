@@ -69,7 +69,7 @@ Alias: `/fl`.
 
 | Node | Default | Gates |
 |---|---|---|
-| `flashlight.use` | true | Toggling/using a flashlight |
+| `flashlight.use` | true | Toggling/using a flashlight (rechecked every beam tick; revoking it turns a lit flashlight off) |
 | `flashlight.craft` | true | Crafting the flashlight and refueling |
 | `flashlight.admin` | op | `/flashlight` command and its subcommands |
 

@@ -18,6 +18,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.xpfarm.flashlight.beam.Variant;
@@ -103,6 +104,12 @@ public final class FlashlightInteractListener implements Listener {
         }
     }
 
+    /** Forget the departing player's debounce entry so the map does not grow without bound. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        debounce.forget(event.getPlayer().getUniqueId());
+    }
+
     private void cycleVariant(Player player, ItemStack held, FlashlightState state) {
         FlashlightState next = state.withVariant(VariantCycle.next(state.variant()));
         FlashlightItem.writeState(held, next);
@@ -112,7 +119,7 @@ public final class FlashlightInteractListener implements Listener {
     }
 
     private void toggle(Player player, ItemStack held, FlashlightState state) {
-        if (!player.hasPermission("flashlight.use")) {
+        if (!player.hasPermission(BeamEngine.USE_PERMISSION)) {
             player.sendActionBar(
                     Component.text("You may not use a flashlight.", NamedTextColor.RED));
             return;
@@ -130,6 +137,7 @@ public final class FlashlightInteractListener implements Listener {
                     fuelDisplay(toggled.fuelId()) + " · "
                             + ChargeMath.percent(toggled.charge(), toggled.capacity()) + "%",
                     NamedTextColor.YELLOW));
+            beamEngine.track(player.getUniqueId());
         } else {
             // The beam block is removed immediately rather than waiting for the next engine tick.
             beamEngine.deactivate(player.getUniqueId());

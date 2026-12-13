@@ -11,10 +11,12 @@ package org.xpfarm.flashlight.light;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -53,12 +55,20 @@ import org.xpfarm.flashlight.item.FlashlightState;
  * <h2>What it does each period</h2>
  *
  * <p>On a repeating scheduler task whose period is {@link BeamSettings#updateTicks()}, for every
- * online player holding an ON flashlight in the main hand it: resolves the fuel; aims via {@link
+ * tracked player holding an ON flashlight in the main hand (and still permitted {@code
+ * flashlight.use}) it: resolves the fuel; aims via {@link
  * AimingMath}; raytraces solids to find the terminal point; eases it with {@link BeamSmoother}
  * (direct only -- glow snaps); picks the air cell with {@link LightCellSelector}; places/moves the
  * light block (when {@code light.spawn-suppress} is on); draws an {@code END_ROD} shaft; drains the
  * charge and refreshes the durability bar. An empty or unfuelled flashlight is forced off and its
  * light cleaned up.
+ *
+ * <h2>Idle cost</h2>
+ *
+ * <p>The tick walks a set of tracked holders, not every online player, and returns at once when no
+ * flashlight is lit, no light is placed and nothing is pending (see {@link BeamTickPolicy}). A light
+ * whose cell and level are unchanged is left in place rather than rewritten each period. A slow
+ * discovery scan (about once a second) catches an ON flashlight that reached a hand without an event.
  *
  * <h2>Fail-closed light lifecycle</h2>
  *
@@ -84,8 +94,25 @@ public final class BeamEngine {
     /** Glow pool radius in blocks. */
     private static final double GLOW_RING_RADIUS = 0.6;
 
+    /** Highest level a {@code minecraft:light} block accepts. */
+    private static final int MAX_LIGHT_LEVEL = 15;
+
+    /** The permission a holder needs for the beam to keep running (rechecked every tick). */
+    public static final String USE_PERMISSION = "flashlight.use";
+
     /** Per-owner smoothed target point, so the direct beam eases across ticks; cleared on stop. */
     private final Map<UUID, Vec3> smoothed = new HashMap<>();
+
+    /**
+     * Players believed to hold an ON flashlight in the main hand. The tick walks only these, so an
+     * idle server (no lit flashlight) does no per-player work. Fed by {@link #track} from the
+     * toggle/hotbar/join listeners and by a slow discovery scan (see {@link BeamTickPolicy}); a
+     * holder who is no longer lighting drops out on its next tick.
+     */
+    private final Set<UUID> holders = new LinkedHashSet<>();
+
+    /** Per-owner level of the light block last placed, so an unchanged cell is not rewritten. */
+    private final Map<UUID, Integer> placedLevels = new HashMap<>();
 
     private Plugin plugin;
     private FlashlightConfig config;
@@ -132,10 +159,25 @@ public final class BeamEngine {
             }
         }
         smoothed.clear();
+        holders.clear();
+        placedLevels.clear();
         if (store != null) {
             store.clear();
         }
         storeDirty = false;
+    }
+
+    /**
+     * Marks {@code owner} as (possibly) holding an ON flashlight so the next tick lights it. Listeners
+     * call this when a flashlight is toggled on, selected in the hotbar, or a holder joins. Tracking
+     * a player who is not actually lighting is harmless: they drop out on the next tick.
+     *
+     * @param owner the player (a null owner is a no-op)
+     */
+    public void track(UUID owner) {
+        if (owner != null) {
+            holders.add(owner);
+        }
     }
 
     /**
@@ -151,6 +193,7 @@ public final class BeamEngine {
         }
         removeOwnersLight(owner);
         smoothed.remove(owner);
+        holders.remove(owner);
         // I1: only pay the synchronous store save when the removal actually changed the store.
         // removeOwnersLight sets storeDirty solely when this owner held a cell, so a deactivate of an
         // unlit player (the common hotbar-scroll case) now writes nothing to disk. flushStore clears
@@ -181,17 +224,36 @@ public final class BeamEngine {
 
     private void tick() {
         tickCounter++;
-        BeamSettings beam = config.beam();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            try {
-                tickPlayer(player, beam);
-            } catch (RuntimeException failed) {
-                // One misbehaving player (unloaded chunk, odd item) must not stall every other beam.
-                plugin.getLogger().warning(
-                        "Flashlight beam tick failed for " + player.getName() + ": " + failed);
+        // Idle fast path: nothing lit, nothing placed, nothing to save, not a discovery tick.
+        if (BeamTickPolicy.isIdle(holders.size(), index.size(), storeDirty, tickCounter)) {
+            return;
+        }
+        if (BeamTickPolicy.isDiscoveryTick(tickCounter)) {
+            discoverHolders();
+        }
+        if (!holders.isEmpty()) {
+            BeamSettings beam = config.beam();
+            for (UUID owner : List.copyOf(holders)) {
+                Player player = Bukkit.getPlayer(owner);
+                if (player == null) {
+                    holders.remove(owner);
+                    continue;
+                }
+                try {
+                    if (!tickPlayer(player, beam)) {
+                        holders.remove(owner);
+                    }
+                } catch (RuntimeException failed) {
+                    // One misbehaving player (unloaded chunk, odd item) must not stall every other
+                    // beam.
+                    plugin.getLogger().warning(
+                            "Flashlight beam tick failed for " + player.getName() + ": " + failed);
+                }
             }
         }
-        reconcileIndex();
+        if (index.size() > 0) {
+            reconcileIndex();
+        }
         if (storeDirty && tickCounter % STORE_FLUSH_INTERVAL_TICKS == 0) {
             flushStore();
         }
@@ -209,6 +271,20 @@ public final class BeamEngine {
      * the index inside the loop is safe; and because an owner just placed/updated this same tick is
      * still holding an ON, non-empty flashlight, this never fights the active-holder path.
      */
+    /**
+     * Slow-cadence safety net: picks up any online player holding an ON flashlight that reached the
+     * main hand without a tracked event (inventory-GUI move, pickup into the selected slot, another
+     * plugin). Costs nothing with no players online.
+     */
+    private void discoverHolders() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (FlashlightItem.isFlashlight(held) && FlashlightItem.readState(held).on()) {
+                holders.add(player.getUniqueId());
+            }
+        }
+    }
+
     private void reconcileIndex() {
         if (index == null) {
             return;
@@ -238,23 +314,37 @@ public final class BeamEngine {
         return state.on() && !state.isEmpty();
     }
 
-    private void tickPlayer(Player player, BeamSettings beam) {
+    /**
+     * Runs one beam period for a tracked holder.
+     *
+     * @return {@code true} while the player is still lighting, {@code false} once they should stop
+     *     being tracked (no flashlight in hand, switched off, permission revoked, or out of charge)
+     */
+    private boolean tickPlayer(Player player, BeamSettings beam) {
         ItemStack held = player.getInventory().getItemInMainHand();
         if (!FlashlightItem.isFlashlight(held)) {
-            return;
+            return false;
         }
         FlashlightState state = FlashlightItem.readState(held);
         if (!state.on()) {
-            return;
+            return false;
         }
         UUID owner = player.getUniqueId();
+
+        // 0. The toggle checks flashlight.use, but the item's ON state outlives a revoked
+        // permission; recheck every period and force the beam off when it is denied.
+        if (!player.hasPermission(USE_PERMISSION)) {
+            forceOff(player, held, state);
+            deactivate(owner);
+            return false;
+        }
 
         // 1. Resolve fuel; an empty or unfuelled flashlight is forced off and cleaned up.
         Optional<FuelProfile> fuelOpt = config.fuels().byId(state.fuelId());
         if (state.isEmpty() || fuelOpt.isEmpty()) {
             forceOff(player, held, state);
             deactivate(owner);
-            return;
+            return false;
         }
         FuelProfile fuel = fuelOpt.get();
         Variant variant = state.variant();
@@ -301,7 +391,9 @@ public final class BeamEngine {
         if (drained.isEmpty()) {
             forceOff(player, held, drained);
             deactivate(owner);
+            return false;
         }
+        return true;
     }
 
     // --- geometry & world bridging ---------------------------------------------------------------
@@ -364,19 +456,27 @@ public final class BeamEngine {
     // --- light block placement/removal -----------------------------------------------------------
 
     private void placeLight(UUID owner, World world, BlockPos cell, int lightLevel) {
-        removeOwnersLight(owner);
+        int clamped = Math.max(0, Math.min(MAX_LIGHT_LEVEL, lightLevel));
+        BlockKey key = new BlockKey(world.getName(), cell.x(), cell.y(), cell.z());
         Block block = world.getBlockAt(cell.x(), cell.y(), cell.z());
+        // Same cell, same level, block still there: leave it alone. Removing and re-placing it every
+        // period forces a client light update for nothing.
+        if (BeamTickPolicy.isLightUnchanged(index.get(owner), key,
+                block.getType() == Material.LIGHT, placedLevels.get(owner), clamped)) {
+            return;
+        }
+        removeOwnersLight(owner);
         if (!(block.getType().isAir() || block.isReplaceable())) {
             return;
         }
         BlockData data = Material.LIGHT.createBlockData();
         if (data instanceof Levelled levelled) {
-            int clamped = Math.max(0, Math.min(levelled.getMaximumLevel(), lightLevel));
-            levelled.setLevel(clamped);
+            levelled.setLevel(Math.min(levelled.getMaximumLevel(), clamped));
             data = levelled;
         }
         block.setBlockData(data, false);
-        index.put(owner, new BlockKey(world.getName(), cell.x(), cell.y(), cell.z()));
+        index.put(owner, key);
+        placedLevels.put(owner, clamped);
         storeDirty = true;
     }
 
@@ -387,6 +487,7 @@ public final class BeamEngine {
     private void removeOwnersLight(UUID owner) {
         Optional<BlockKey> previous = index.get(owner);
         index.remove(owner);
+        placedLevels.remove(owner);
         if (previous.isPresent()) {
             if (!index.contains(previous.get())) {
                 clearPhysicalLight(previous.get());

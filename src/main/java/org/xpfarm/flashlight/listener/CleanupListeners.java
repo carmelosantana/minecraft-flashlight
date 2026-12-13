@@ -17,6 +17,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
@@ -72,6 +73,15 @@ public final class CleanupListeners implements Listener {
         this.beamEngine = Objects.requireNonNull(beamEngine, "beamEngine");
     }
 
+    /** A holder who logged out with an ON flashlight in hand lights again on join. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (isOnFlashlight(player.getInventory().getItemInMainHand())) {
+            beamEngine.track(player.getUniqueId());
+        }
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         beamEngine.deactivate(event.getPlayer().getUniqueId());
@@ -94,6 +104,7 @@ public final class CleanupListeners implements Listener {
         // Keep the light only when the newly selected slot itself holds an ON flashlight; any other
         // selection (a different item, or an off flashlight) removes it.
         if (isOnFlashlight(next)) {
+            beamEngine.track(player.getUniqueId());
             return;
         }
         beamEngine.deactivate(player.getUniqueId());

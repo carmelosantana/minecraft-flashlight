@@ -61,4 +61,20 @@ public final class InteractDebounce {
         lastAcceptedNanos.put(player, nowNanos);
         return false;
     }
+
+    /**
+     * Drops {@code player}'s last-accepted time (call on quit) so the map holds only online players.
+     *
+     * @param player the departing player; a null or untracked player is a no-op
+     */
+    public void forget(UUID player) {
+        if (player != null) {
+            lastAcceptedNanos.remove(player);
+        }
+    }
+
+    /** @return how many players are currently tracked (for tests and diagnostics) */
+    public int size() {
+        return lastAcceptedNanos.size();
+    }
 }
